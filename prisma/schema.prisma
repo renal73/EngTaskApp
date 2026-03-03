@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("technician") // technician, supervisor, admin
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignedTasks Task[]         @relation("AssignedTasks")
+  createdTasks  Task[]         @relation("CreatedTasks")
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Task {
+  id              String    @id @default(cuid())
+  title           String
+  description     String?   @db.Text
+  location        String
+  category        String    // preventive, corrective, inspection, emergency
+  priority        String    @default("medium") // low, medium, high, critical
+  status          String    @default("pending") // pending, in_progress, completed, overdue, cancelled
+  deadline        DateTime
+  startDate       DateTime
+  recurring       String?   // weekly, monthly, yearly
+  completedAt     DateTime?
+  deleteRequested Boolean   @default(false)
+  deleteApproved  Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  assignedToId String
+  assignedTo   User   @relation("AssignedTasks", fields: [assignedToId], references: [id])
+
+  createdById String
+  createdBy   User   @relation("CreatedTasks", fields: [createdById], references: [id])
+
+  checklists    Checklist[]
+  taskLogs      TaskLog[]
+  notifications Notification[]
+
+  @@map("tasks")
+}
+
+model Checklist {
+  id      String  @id @default(cuid())
+  label   String
+  checked Boolean @default(false)
+
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("checklists")
+}
+
+model TaskLog {
+  id          String   @id @default(cuid())
+  note        String?  @db.Text
+  photoUrl    String?
+  completedAt DateTime @default(now())
+
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("task_logs")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String   // deadline_warning, new_task, overdue, status_change, delete_request
+  title     String
+  message   String   @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  taskId String?
+  task   Task?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@map("notifications")
+}
